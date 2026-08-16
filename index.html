@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartTraffic AI — SIH Command Center</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:#f5f7fb;color:#111827}
+:root{--nav:#0b1220;--blue:#2563eb;--green:#16a34a;--amber:#d97706;--red:#dc2626;--border:#e5e7eb;--muted:#64748b}
+.shell{display:flex;min-height:100vh}.side{width:245px;background:var(--nav);color:#dbe4f0;padding:20px 14px;position:fixed;top:0;bottom:0;z-index:1000}
+.brand{font-size:19px;font-weight:800;color:white;padding:8px 10px 24px}.brand i{font-style:normal;color:#60a5fa}
+.nav{display:grid;gap:5px}.nav button{border:0;background:none;color:#aab8cb;text-align:left;padding:12px 13px;border-radius:8px;font-size:13px;cursor:pointer}.nav button:hover,.nav button.active{background:#172337;color:#fff}
+.system{position:absolute;left:14px;right:14px;bottom:20px;padding:12px;background:#111c2d;border:1px solid #24334a;border-radius:9px;font-size:11px;color:#94a3b8}.online{color:#4ade80;font-weight:700}
+.main{margin-left:245px;width:calc(100% - 245px);padding:22px 26px}.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.head h1{font-size:24px;margin:0}.head p{margin:5px 0 0;color:var(--muted);font-size:12px}.live{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--border);padding:9px 12px;border-radius:9px;font-size:12px}.pulse{width:8px;height:8px;background:#22c55e;border-radius:50%;box-shadow:0 0 0 4px #dcfce7}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:13px}.card{background:#fff;border:1px solid var(--border);border-radius:11px;box-shadow:0 2px 9px rgba(15,23,42,.04);padding:15px}.kpi .label{font-size:11px;color:var(--muted)}.kpi .num{font-size:24px;font-weight:800;margin-top:6px}.delta{font-size:10px;color:var(--green);margin-top:4px}
+.layout{display:grid;grid-template-columns:1.55fr .9fr;gap:15px;margin-top:15px}.bottom{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:15px}.card h2{font-size:14px;margin:0 0 4px}.desc{font-size:10px;color:var(--muted);margin-bottom:11px}
+#map{height:450px;border-radius:8px;overflow:hidden;border:1px solid #d7dee8}.map-controls{position:absolute;z-index:500;margin:12px;background:#fff;border-radius:7px;box-shadow:0 2px 8px #0002;padding:7px 9px;font-size:11px}.map-wrap{position:relative}
+.legend{position:absolute;z-index:500;bottom:10px;left:10px;background:#fff;border-radius:7px;padding:8px 10px;font-size:10px;box-shadow:0 2px 8px #0002}.legend span{margin-right:8px}.traffic-line{height:6px;width:20px;display:inline-block;border-radius:5px;vertical-align:middle}
+.rows{display:grid;gap:8px}.row{display:grid;grid-template-columns:1.1fr 85px 75px;align-items:center;border-bottom:1px solid #eef1f5;padding:10px 0;font-size:11px}.row:last-child{border:0}.badge{padding:5px 7px;border-radius:999px;text-align:center;font-size:9px;font-weight:800}.green{background:#dcfce7;color:#166534}.amber{background:#fef3c7;color:#92400e}.red{background:#fee2e2;color:#991b1b}.blue{background:#dbeafe;color:#1d4ed8}
+.btns{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.btn{border:0;padding:9px 11px;border-radius:7px;color:white;background:var(--blue);font-weight:700;font-size:10px;cursor:pointer}.btn.greenbtn{background:var(--green)}.btn.dark{background:#334155}.btn.redbtn{background:var(--red)}
+.emergency{border:1px solid #fecaca;background:#fff7f7;padding:11px;border-radius:8px;font-size:11px;color:#991b1b}.emergency.active{background:#ecfdf5;border-color:#bbf7d0;color:#166534}
+.route{border:1px solid var(--border);padding:10px;border-radius:8px;margin:7px 0;cursor:pointer}.route:hover,.route.sel{background:#eff6ff;border-color:#93c5fd}.route b{display:flex;justify-content:space-between;font-size:11px}.route small{color:var(--muted);font-size:9px}
+.chartbox{height:230px}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}.metric{padding:10px;border:1px solid var(--border);border-radius:8px}.metric b{display:block;font-size:16px}.metric span{font-size:9px;color:var(--muted)}
+.log{max-height:160px;overflow:auto}.log div{font-size:10px;padding:8px 0;border-bottom:1px solid #eef1f5}.time{color:#94a3b8;margin-right:8px}
+.footer{text-align:center;color:#94a3b8;font-size:9px;margin:15px}
+@media(max-width:1050px){.kpis{grid-template-columns:repeat(3,1fr)}.layout{grid-template-columns:1fr}.side{width:70px}.brand{font-size:0}.brand i{font-size:18px}.nav button{font-size:0;text-align:center}.main{margin-left:70px;width:calc(100% - 70px)}}.public-mode .side button:nth-child(n+2){display:none}.public-mode .kpis .kpi:nth-child(3),.public-mode .kpis .kpi:nth-child(4){display:none}.public-mode #authorityOnly{display:none}
+@media(max-width:650px){.main{padding:13px}.kpis,.bottom{grid-template-columns:1fr 1fr}.head .live{display:none}.head h1{font-size:19px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+  <div class="brand">🚦 SmartTraffic <i>AI</i></div>
+  <div class="nav">
+    <button class="active">▦ &nbsp; Command Center</button>
+    <button>🚦 &nbsp; Signal Optimization</button>
+    <button>🚑 &nbsp; Emergency Corridor</button>
+    <button>🗺️ &nbsp; Intelligent Routing</button>
+    <button>📈 &nbsp; Prediction & Analytics</button>
+    <button>📡 &nbsp; Live Monitoring</button>
+    <button>⚙️ &nbsp; System Settings</button>
+  </div>
+  <div class="system">SYSTEM STATUS<br><span class="online">● All services operational</span><br><br>AI confidence: <b style="color:white">98.2%</b></div>
+</aside>
+
+<main class="main">
+<header class="head">
+  <div><h1 id="pageTitle">AI Traffic Management Command Center</h1><p>Mumbai Urban Mobility • Predictive + Adaptive + Emergency Priority</p></div>
+  <div style="display:flex;gap:8px;align-items:center">
+  <div class="live"><span class="pulse"></span> LIVE DATA <span id="clock"></span></div>
+  <button class="btn dark" onclick="setUserMode('public')">👤 Public</button>
+  <button class="btn" onclick="setUserMode('authority')">🏛 Authority</button>
+</div>
+</header>
+
+<section class="kpis">
+ <div class="card kpi"><div class="label">NETWORK CONGESTION</div><div class="num" id="density">64%</div><div class="delta">↓ 11% after optimization</div></div>
+ <div class="card kpi"><div class="label">AVG TRAVEL TIME</div><div class="num" id="avg">23.4 min</div><div class="delta">↓ 9.8% vs baseline</div></div>
+ <div class="card kpi"><div class="label">ACTIVE VEHICLES</div><div class="num" id="vehicles">1,842</div><div class="delta">GPS / CCTV tracked</div></div>
+ <div class="card kpi"><div class="label">EMERGENCY VEHICLES</div><div class="num" id="ems">1</div><div class="delta">Priority corridor available</div></div>
+ <div class="card kpi"><div class="label">NEXT CONGESTION</div><div class="num" id="next">14 min</div><div class="delta">AI forecast</div></div>
+</section>
+
+<section class="layout">
+ <div class="card">
+  <h2>Live City Traffic Map</h2><div class="desc">Real geographic basemap • live-style traffic overlays • CCTV/IoT/GPS events</div>
+  <div class="map-wrap">
+   <div class="map-controls"><b>MAP LAYERS</b><br>
+    <label><input type="checkbox" checked onchange="toggleTraffic(this)"> Traffic</label>
+    <label><input type="checkbox" checked onchange="toggleMarkers(this)"> Vehicles</label>
+    <label><input type="checkbox" checked onchange="toggleAmbulance(this)"> Emergency</label>
+   </div>
+   <div id="map"></div>
+   <div class="legend"><span><i class="traffic-line" style="background:#16a34a"></i> Smooth</span><span><i class="traffic-line" style="background:#f59e0b"></i> Moderate</span><span><i class="traffic-line" style="background:#dc2626"></i> Heavy</span> 🚑 Emergency</div>
+  </div>
+ </div>
+
+ <div class="card">
+  <h2>Adaptive Signal Network</h2><div class="desc">Decision engine continuously reallocates green time using vehicle density</div>
+  <div class="rows">
+   <div class="row"><b>Junction A — S.V. Road</b><span class="badge green" id="sigA">GREEN 48s</span><span>42%</span></div>
+   <div class="row"><b>Junction B — Link Road</b><span class="badge amber" id="sigB">YELLOW 07s</span><span>68%</span></div>
+   <div class="row"><b>Junction C — W.E. Highway</b><span class="badge red" id="sigC">RED 31s</span><span>86%</span></div>
+   <div class="row"><b>Junction D — SV Road</b><span class="badge green">GREEN 35s</span><span>51%</span></div>
+  </div>
+  <div class="btns"><button class="btn" onclick="optimizeSignals()">⚡ Run AI Optimization</button><button class="btn dark" onclick="simulate()">↻ Refresh Telemetry</button></div>
+  <hr style="border:0;border-top:1px solid #eef1f5;margin:15px 0">
+  <h2>Predictive Traffic Management</h2>
+  <div class="metrics">
+   <div class="metric"><b>+18%</b><span>Predicted density at 18:30</span></div>
+   <div class="metric"><b>Junction C</b><span>Highest-risk hotspot</span></div>
+   <div class="metric"><b>12 min</b><span>Early warning window</span></div>
+   <div class="metric"><b>−16%</b><span>Expected delay after action</span></div>
+  </div>
+ </div>
+</section>
+
+
+<section id="publicPanel" class="card" style="margin-top:15px;border-left:4px solid #2563eb">
+  <h2>👤 Public Mobility Portal</h2>
+  <div class="desc">Citizen-facing view for safer, faster and more predictable journeys</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div>
+      <label style="font-size:10px;color:#64748b">FROM</label>
+      <input id="fromPlace" value="Andheri" style="width:100%;padding:9px;border:1px solid #dbe2ea;border-radius:7px;margin:4px 0 8px">
+    </div>
+    <div>
+      <label style="font-size:10px;color:#64748b">TO</label>
+      <input id="toPlace" value="Bandra" style="width:100%;padding:9px;border:1px solid #dbe2ea;border-radius:7px;margin:4px 0 8px">
+    </div>
+  </div>
+  <div class="btns">
+    <button class="btn" onclick="findPublicRoute()">🧭 Find Best Route</button>
+    <button class="btn dark" onclick="reportTraffic()">⚠ Report Congestion</button>
+    <button class="btn greenbtn" onclick="requestEmergencyPriority()">🚑 Emergency Assistance</button>
+  </div>
+  <div id="publicResult" style="margin-top:12px;padding:11px;background:#f8fafc;border-radius:8px;font-size:11px">
+    <b>Recommended:</b> Andheri → Bandra via Route A &nbsp; | &nbsp; ETA <b>18 min</b> &nbsp; | &nbsp; Traffic: Moderate
+  </div>
+  <div style="margin-top:10px;font-size:10px;color:#64748b">
+    Public users receive live traffic conditions, predicted delays, route alternatives and emergency-priority information without access to signal-control functions.
+  </div>
+</section>
+
+<section class="bottom">
+ <div class="card">
+  <h2>🚑 Automated Emergency Green Corridor</h2>
+  <div class="desc">GPS/IoT ambulance tracking • signal synchronization 300–500 m ahead</div>
+  <div class="emergency" id="emergencyBox"><b>AMBULANCE MH-01-EM-247</b><br>ETA: 6 min • Destination: City Hospital<br>Next junction: Junction A • Priority route: A → B → C</div>
+  <div class="btns"><button class="btn greenbtn" onclick="activateCorridor()">Activate Green Corridor</button><button class="btn redbtn" onclick="clearCorridor()">Clear Corridor</button></div>
+  <p id="corridor" style="font-size:10px;color:#64748b">Status: standby — waiting for emergency priority trigger.</p>
+ </div>
+
+ <div class="card">
+  <h2>🗺️ Future-Aware Smart Route Recommendation</h2>
+  <div class="desc">Routes use current traffic + predicted congestion, not current conditions alone</div>
+  <div class="route sel" onclick="selectRoute(this)"><b>Route A <span>18 min • BEST</span></b><small>Predicted congestion: Low • ETA confidence 94%</small></div>
+  <div class="route" onclick="selectRoute(this)"><b>Route B <span>22 min</span></b><small>Current traffic good • congestion predicted in 16 min</small></div>
+  <div class="route" onclick="selectRoute(this)"><b>Route C <span>27 min</span></b><small>Longer distance • lowest predicted congestion</small></div>
+ </div>
+
+ <div class="card">
+  <h2>📈 AI Congestion Forecast</h2><div class="desc">Historical + real-time data → forecast → proactive signal optimization</div>
+  <div class="chartbox"><canvas id="forecast"></canvas></div>
+ </div>
+
+ <div class="card">
+  <h2>📡 Centralized Live Monitoring</h2><div class="desc">Operations view for traffic authorities</div>
+  <div class="rows">
+   <div class="row"><b>CCTV Cameras</b><span class="badge green">24 / 24</span><span>Online</span></div>
+   <div class="row"><b>IoT Road Sensors</b><span class="badge green">98%</span><span>Healthy</span></div>
+   <div class="row"><b>GPS Fleet</b><span class="badge blue">1,842</span><span>Tracked</span></div>
+   <div class="row"><b>AI Prediction Engine</b><span class="badge green">98.2%</span><span>Confidence</span></div>
+   <div class="row"><b>Decision Engine</b><span class="badge green">ACTIVE</span><span>Node.js</span></div>
+  </div>
+ </div>
+
+ <div class="card">
+  <h2>🔔 System Event Stream</h2><div class="desc">Real-time operational events</div>
+  <div class="log" id="log">
+   <div><span class="time">15:06:42</span> AI detected increasing density at Junction C.</div>
+   <div><span class="time">15:06:19</span> Signal timing optimized for Link Road.</div>
+   <div><span class="time">15:05:51</span> Ambulance GPS position updated.</div>
+   <div><span class="time">15:05:10</span> Route A selected as fastest future-aware route.</div>
+  </div>
+ </div>
+</section>
+<div class="footer">PUBLIC + AUTHORITY PLATFORM • SIH PROTOTYPE • Frontend demonstration • Architecture: CCTV + IoT + GPS + Maps → Python/OpenCV/YOLOv8 → Node.js Decision Engine → MongoDB/PostgreSQL → React Dashboard</div>
+</main>
+</div>
+
+<script>
+const map=L.map('map',{zoomControl:true}).setView([19.076,72.8777],12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+
+const trafficLayer=L.layerGroup().addTo(map), vehicleLayer=L.layerGroup().addTo(map), ambulanceLayer=L.layerGroup().addTo(map);
+const roads=[
+ [[19.095,72.855],[19.09,72.87],[19.083,72.89],[19.078,72.91]],
+ [[19.055,72.835],[19.065,72.855],[19.075,72.875],[19.09,72.90]],
+ [[19.115,72.84],[19.10,72.865],[19.09,72.89],[19.095,72.92]],
+ [[19.045,72.88],[19.065,72.885],[19.085,72.89],[19.105,72.895]]
+];
+const colors=['#16a34a','#f59e0b','#dc2626','#f59e0b'];
+roads.forEach((r,i)=>L.polyline(r,{color:colors[i],weight:8,opacity:.9}).addTo(trafficLayer));
+[[19.09,72.87],[19.083,72.89],[19.065,72.855],[19.075,72.875],[19.10,72.865],[19.085,72.89]].forEach((p,i)=>{
+ L.circleMarker(p,{radius:5,fillColor:'#2563eb',color:'#fff',weight:2,fillOpacity:.95}).bindTooltip('GPS vehicle • '+(45+i*12)+' km/h').addTo(vehicleLayer);
+});
+const amb=L.marker([19.055,72.835],{icon:L.divIcon({className:'amb',html:'<div style="font-size:22px">🚑</div>',iconSize:[28,28]})}).bindPopup('<b>Ambulance MH-01-EM-247</b><br>ETA 6 min<br>Green corridor: standby').addTo(ambulanceLayer);
+
+function toggleTraffic(x){x.checked?trafficLayer.addTo(map):map.removeLayer(trafficLayer)}
+function toggleMarkers(x){x.checked?vehicleLayer.addTo(map):map.removeLayer(vehicleLayer)}
+function toggleAmbulance(x){x.checked?ambulanceLayer.addTo(map):map.removeLayer(ambulanceLayer)}
+
+function log(msg){const t=new Date().toLocaleTimeString();const d=document.createElement('div');d.innerHTML='<span class="time">'+t+'</span>'+msg;document.getElementById('log').prepend(d)}
+function optimizeSignals(){
+ document.getElementById('sigA').textContent='GREEN 61s';
+ document.getElementById('sigB').textContent='GREEN 49s';document.getElementById('sigB').className='badge green';
+ document.getElementById('sigC').textContent='RED 18s';
+ document.getElementById('avg').textContent='20.8 min';document.getElementById('density').textContent='57%';
+ log('AI optimization completed — green time reallocated across 4 junctions.');
+}
+function simulate(){
+ let d=45+Math.floor(Math.random()*40),v=1700+Math.floor(Math.random()*350);
+ document.getElementById('density').textContent=d+'%';document.getElementById('vehicles').textContent=v.toLocaleString();
+ document.getElementById('next').textContent=(10+Math.floor(Math.random()*9))+' min';
+ log('Live CCTV + IoT + GPS telemetry refreshed.');
+}
+function activateCorridor(){
+ const b=document.getElementById('emergencyBox');b.className='emergency active';
+ b.innerHTML='<b>GREEN CORRIDOR ACTIVE</b><br>Signals A → B → C synchronized 300–500 m ahead of ambulance.<br>Estimated response-time saving: 4.2 min.';
+ document.getElementById('corridor').textContent='Status: ACTIVE — emergency vehicle has priority at upcoming intersections.';
+ document.getElementById('ems').textContent='1 • ACTIVE';log('Emergency corridor activated for ambulance MH-01-EM-247.');
+}
+function clearCorridor(){
+ document.getElementById('emergencyBox').className='emergency';
+ document.getElementById('emergencyBox').innerHTML='<b>AMBULANCE MH-01-EM-247</b><br>ETA: 6 min • Destination: City Hospital<br>Next junction: Junction A • Priority route: A → B → C';
+ document.getElementById('corridor').textContent='Status: standby — waiting for emergency priority trigger.';
+ document.getElementById('ems').textContent='1';log('Emergency corridor cleared — returned to adaptive control.');
+}
+function selectRoute(el){document.querySelectorAll('.route').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');log('Smart routing engine selected '+el.querySelector('b').innerText+'.')}
+
+let userMode='authority';
+function setUserMode(mode){
+  userMode=mode;
+  document.body.classList.toggle('public-mode',mode==='public');
+  const title=document.getElementById('pageTitle');
+  if(mode==='public'){
+    title.textContent='SmartTraffic AI — Public Mobility';
+    document.querySelector('.head p').textContent='Live traffic • Predictive ETA • Safer route planning • Emergency information';
+    document.getElementById('publicPanel').style.display='block';
+    log('Public mobility view opened.');
+  }else{
+    title.textContent='AI Traffic Management Command Center';
+    document.querySelector('.head p').textContent='Mumbai Urban Mobility • Predictive + Adaptive + Emergency Priority';
+    document.getElementById('publicPanel').style.display='block';
+    log('Authority command center opened.');
+  }
+}
+function findPublicRoute(){
+  const from=document.getElementById('fromPlace').value||'Current location';
+  const to=document.getElementById('toPlace').value||'Destination';
+  const options=[
+    ['Route A','18 min','Moderate','94%'],
+    ['Route B','22 min','Low now / rising','89%'],
+    ['Route C','27 min','Low','91%']
+  ];
+  const o=options[Math.floor(Math.random()*options.length)];
+  document.getElementById('publicResult').innerHTML=
+    '<b>Recommended route:</b> '+from+' → '+to+' via '+o[0]+
+    ' &nbsp; | &nbsp; ETA <b>'+o[1]+'</b> &nbsp; | &nbsp; Traffic: '+o[2]+
+    ' &nbsp; | &nbsp; Confidence: '+o[3];
+  log('Public route request processed: '+from+' → '+to+'.');
+}
+function reportTraffic(){
+  document.getElementById('publicResult').innerHTML=
+    '✅ <b>Report received.</b> Your congestion report has been sent to the traffic monitoring system for verification.';
+  log('Citizen congestion report received and queued for verification.');
+}
+function requestEmergencyPriority(){
+  document.getElementById('publicResult').innerHTML=
+    '🚑 <b>Emergency assistance request registered.</b> Nearest emergency response route will be prioritized after verification.';
+  log('Public emergency assistance request registered.');
+}
+function clock(){document.getElementById('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}setInterval(clock,1000);clock();
+
+new Chart(document.getElementById('forecast'),{type:'line',data:{labels:['Now','+10m','+20m','+30m','+40m','+50m','+60m'],datasets:[{label:'Predicted density %',data:[64,67,72,79,75,68,61],borderWidth:2,tension:.35,fill:false},{label:'After AI optimization %',data:[64,62,60,63,59,55,52],borderWidth:2,tension:.35,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:9}}}},scales:{x:{ticks:{font:{size:9}}},y:{min:0,max:100,ticks:{font:{size:9}}}}}});
+setInterval(()=>{if(Math.random()>.55){log('Prediction engine updated congestion forecast using new telemetry.')}},9000);
+</script>
+</body>
+</html>
